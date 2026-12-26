@@ -7,8 +7,8 @@
 	var enums = {
 			fbSearch : "https://graph.facebook.com/search?type=page&fields=id,name,picture,website&access_token=YOUR_FACEBOOK_ACCESS_TOKEN&q=",
 			fbRead: "https://graph.facebook.com/{{id}}?fields=about,website&access_token=YOUR_FACEBOOK_ACCESS_TOKEN",
-			fav: "&#9733",
-			unfav: "&#9734" //use css color gold
+			fav: "&#9733;",
+			unfav: "&#9734;" //use css color gold
 	};
 
 	function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -54,14 +54,14 @@
 			},
 			getDetailsTemplate: function(){
 				var template = '<p>{{about}}</p>'
-					+ '<a class="list_link" href="{{website}}">{{website}}</a>';
+					+ '<a class="list_link" target="_blank" rel="noopener noreferrer" href="{{website}}">{{website}}</a>';
 
 				return template;
 			},
 			getBookmarkTemplate: function(){
 				var template = '<li class="tiles" data-id="{{id}}">'
 					+ '<img src="{{icon}}" alt="{{name}}"/>'
-					+ '<span class="unbookmark" title="click to unfavourite">&#9733</span>'
+					+ '<span class="unbookmark" title="click to unfavourite">&#9733;</span>'
 					+ '<p><a class="bookmark_link" target="_blank" rel="noopener noreferrer" href="{{website}}">{{name}}</a></p>'
 					+ '</li>';
 
@@ -93,7 +93,7 @@
 				}
 				sHtml = list.join("");
 
-				this.$list.innerHTML = sHtml;
+				this.$list.innerHTML = sHtml || '<li class="empty">No pages found. Try another search.</li>';
 
 			},
 			_renderItem: function(data){
@@ -121,7 +121,7 @@
 					sHtml += template;					
 				}
 
-				this.$bookmark.innerHTML = sHtml;
+				this.$bookmark.innerHTML = sHtml || '<li class="empty">No bookmarks yet. Search and tap the star.</li>';
 			},
 			/**
 			 * Binding Events
@@ -133,7 +133,7 @@
 				$on(this.$bookmark, "click", this.clickHandler.bind(this), false);
 			},
 			searchHandler: function(e){
-				var sInput = e.target.value;
+				var sInput = e.target.value.trim();
 				if(sInput && sInput !== this.oModel.query){
 					this.oModel.clearData();
 					this.oModel.setQuery(sInput);
@@ -166,7 +166,7 @@
 					break;
 				case "list_link":
 				case "bookmark_link":
-					window.open(elem.href, "_blank")
+					window.open(elem.href, "_blank", "noopener,noreferrer")
 				}
 
 			},
@@ -216,6 +216,7 @@
 				$ajax_get(enums.fbSearch+encodeURIComponent(sInput), this.onSearchDataGet.bind(this));
 			},
 			onSearchDataGet: function(data){
+				if(!data || data.error){ this.$list.innerHTML = '<li class="empty">Search failed. Set your own Facebook token in js/app.js (see README), then try again.</li>'; return; }
 				this.oModel.addRaw(data);
 				this._renderList();
 			},
