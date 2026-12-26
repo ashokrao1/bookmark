@@ -23,7 +23,7 @@
 		var iLength = this.raw.length;
 		this.data = [];
 		for(var i=0; i < iLength; i++){
-			this.data = this.data.concat(this.raw[i].data);
+			if(Array.isArray(this.raw[i].data)){ this.data = this.data.concat(this.raw[i].data); }
 		}
 	};
 	Model.prototype.getData = function(){
@@ -43,7 +43,7 @@
 		if(window.Storage){
 			var sBookmark = localStorage.getItem("bookmark");
 			if(sBookmark){
-				this.bookmark = JSON.parse(sBookmark);
+				try { this.bookmark = JSON.parse(sBookmark) || {}; } catch(e){ this.bookmark = {}; }
 			}
 		}
 	};

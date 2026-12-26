@@ -39,7 +39,7 @@
 		    
 		    //create a unique function
 		    var date = new Date(),
-		    sCallback = "callback_"+ date.getTime();
+		    sCallback = "callback_"+ date.getTime() + "_" + Math.floor(Math.random()*1e9);
 		    
 		    window[sCallback] = function(data){
 		    	callback.call(null, data);
@@ -52,16 +52,12 @@
 		    ref.parentNode.insertBefore( script, ref );
 
 		    // After the script is loaded (and executed), remove it
+		    script.onerror = function () { this.remove(); try{ delete window[sCallback]; }catch(e){} callback.call(null, {error: true}); };
 		    script.onload = function () {
 		    	//remove script
 		        this.remove();
 		        //remove public function
-		        window[sCallback] = undefined;
-		        try{
-		            delete window[x];
-		        }catch(e){
-		        	//if delete is not allowed
-		        }
+		        try{ delete window[sCallback]; }catch(e){ window[sCallback] = undefined; }
 		    };
 	}; 
 })(window);
