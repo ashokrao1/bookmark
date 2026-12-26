@@ -5,12 +5,14 @@
 	 * Enums for App
 	 */
 	var enums = {
-			fbSearch : "https://graph.facebook.com/search?type=page&fields=id,name,picture,website&access_token=886589828094422|Syt6oXVxAtpO5BcOnOh-GztNRY4&q=",
-			fbRead: "https://graph.facebook.com/{{id}}?fields=about,website&access_token=886589828094422|Syt6oXVxAtpO5BcOnOh-GztNRY4",
+			fbSearch : "https://graph.facebook.com/search?type=page&fields=id,name,picture,website&access_token=YOUR_FACEBOOK_ACCESS_TOKEN&q=",
+			fbRead: "https://graph.facebook.com/{{id}}?fields=about,website&access_token=YOUR_FACEBOOK_ACCESS_TOKEN",
 			fav: "&#9733",
 			unfav: "&#9734" //use css color gold
 	};
 
+	function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+	function safeUrl(v){try{var u=new URL(String(v||''));return (u.protocol==='https:'||u.protocol==='http:')?esc(u.href):'#';}catch(e){return '#';}}
 	var App = {
 			/**
 			 * App Initialization
@@ -60,7 +62,7 @@
 				var template = '<li class="tiles" data-id="{{id}}">'
 					+ '<img src="{{icon}}" alt="{{name}}"/>'
 					+ '<span class="unbookmark" title="click to unfavourite">&#9733</span>'
-					+ '<p><a class="bookmark_link" target="_blank" href="{{website}}">{{name}}</a></p>'
+					+ '<p><a class="bookmark_link" target="_blank" rel="noopener noreferrer" href="{{website}}">{{name}}</a></p>'
 					+ '</li>';
 
 				return template;
@@ -75,10 +77,10 @@
 				sHtml = "";
 
 				for(var i=0; i<iLength; i++){
-					var id = data[i].id,
-					name = data[i].name,
-					website = data[i].website,
-					icon = data[i].picture.data.url,
+					var id = esc(data[i].id),
+					name = esc(data[i].name),
+					website = safeUrl(data[i].website),
+					icon = safeUrl(data[i].picture && data[i].picture.data && data[i].picture.data.url),
 					template = this.getListTemplate(),
 					fav = (!this.oModel.bookmark[id]) ? enums.unfav : enums.fav;
 
@@ -97,9 +99,9 @@
 			_renderItem: function(data){
 				var temp = this.getDetailsTemplate();
 
-				temp = temp.replace('{{about}}',data.about);
-				temp = temp.replace('{{website}}', data.website);
-				temp = temp.replace('{{website}}', data.website);
+				temp = temp.replace('{{about}}',esc(data.about));
+				temp = temp.replace('{{website}}', safeUrl(data.website));
+				temp = temp.replace('{{website}}', safeUrl(data.website));
 				//get the elem and write to the more div
 				var div = qs(".more", $parent(this.$elem, 'li'));
 				div.innerHTML = temp;
@@ -111,10 +113,10 @@
 					var template = this.getBookmarkTemplate(),
 					bookmark = this.oModel.bookmark[i];
 					
-					template = template.replace(new RegExp('{{id}}','g'), i);
-					template = template.replace(new RegExp('{{name}}','g'), bookmark.name);
-					template = template.replace(new RegExp('{{icon}}','g'), bookmark.icon);
-					template = template.replace(new RegExp('{{website}}','g'), bookmark.website);
+					template = template.replace(new RegExp('{{id}}','g'), esc(i));
+					template = template.replace(new RegExp('{{name}}','g'), esc(bookmark.name));
+					template = template.replace(new RegExp('{{icon}}','g'), safeUrl(bookmark.icon));
+					template = template.replace(new RegExp('{{website}}','g'), safeUrl(bookmark.website));
 
 					sHtml += template;					
 				}
@@ -211,7 +213,7 @@
 			 */
 			getFBPages: function(sInput){
 				//JSONP call
-				$ajax_get(enums.fbSearch+sInput, this.onSearchDataGet.bind(this));
+				$ajax_get(enums.fbSearch+encodeURIComponent(sInput), this.onSearchDataGet.bind(this));
 			},
 			onSearchDataGet: function(data){
 				this.oModel.addRaw(data);
@@ -222,7 +224,7 @@
 			 */
 			readFBData: function(){
 				var id = $parent(this.$elem, "li").dataset.id,
-				url = enums.fbRead.replace("{{id}}", id);
+				url = enums.fbRead.replace("{{id}}", encodeURIComponent(id));
 				if(!this.oModel.read[id]){
 					$ajax_get(url, this.onReadDataGet.bind(this));
 				}else{
