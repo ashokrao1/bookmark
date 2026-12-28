@@ -13,6 +13,12 @@
 
 	function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 	function safeUrl(v){try{var u=new URL(String(v||''));return (u.protocol==='https:'||u.protocol==='http:')?esc(u.href):'#';}catch(e){return '#';}}
+	// Single-pass fill: values containing $ patterns or {{placeholders}} cannot corrupt the template.
+	function fill(template, values){
+		return template.replace(/\{\{(\w+)\}\}/g, function(m, key){
+			return Object.prototype.hasOwnProperty.call(values, key) ? values[key] : m;
+		});
+	}
 	var App = {
 			/**
 			 * App Initialization
@@ -84,11 +90,7 @@
 					template = this.getListTemplate(),
 					fav = (!this.oModel.bookmark[id]) ? enums.unfav : enums.fav;
 
-					template = template.replace(new RegExp('{{id}}', 'g'), id);
-					template = template.replace(new RegExp('{{url}}', 'g'), icon);
-					template = template.replace(new RegExp('{{name}}','g'), name);
-					template = template.replace('{{website}}', website);
-					template = template.replace('{{bookmark}}', fav);
+					template = fill(template, {id: id, url: icon, name: name, website: website, bookmark: fav});
 					list.push(template);					
 				}
 				sHtml = list.join("");
@@ -99,9 +101,7 @@
 			_renderItem: function(data){
 				var temp = this.getDetailsTemplate();
 
-				temp = temp.replace('{{about}}',esc(data.about));
-				temp = temp.replace('{{website}}', safeUrl(data.website));
-				temp = temp.replace('{{website}}', safeUrl(data.website));
+				temp = fill(temp, {about: esc(data.about), website: safeUrl(data.website)});
 				//get the elem and write to the more div
 				var div = qs(".more", $parent(this.$elem, 'li'));
 				div.innerHTML = temp;
@@ -113,10 +113,7 @@
 					var template = this.getBookmarkTemplate(),
 					bookmark = this.oModel.bookmark[i];
 					
-					template = template.replace(new RegExp('{{id}}','g'), esc(i));
-					template = template.replace(new RegExp('{{name}}','g'), esc(bookmark.name));
-					template = template.replace(new RegExp('{{icon}}','g'), safeUrl(bookmark.icon));
-					template = template.replace(new RegExp('{{website}}','g'), safeUrl(bookmark.website));
+					template = fill(template, {id: esc(i), name: esc(bookmark.name), icon: safeUrl(bookmark.icon), website: safeUrl(bookmark.website)});
 
 					sHtml += template;					
 				}
@@ -129,12 +126,17 @@
 			 */
 			bindEvents: function(){
 				$on(this.$search, "search", this.searchHandler.bind(this), true);
+				var that = this, debounce = null;
+				$on(this.$search, "input", function(e){
+					clearTimeout(debounce);
+					debounce = setTimeout(function(){ that.searchHandler(e); }, 500);
+				}, false);
 				$on(this.$list, "click", this.clickHandler.bind(this), false);
 				$on(this.$bookmark, "click", this.clickHandler.bind(this), false);
 			},
 			searchHandler: function(e){
 				var sInput = e.target.value.trim();
-				if(sInput && sInput !== this.oModel.query){
+				if(sInput && (sInput !== this.oModel.query || this._searchFailed)){
 					this.oModel.clearData();
 					this.oModel.setQuery(sInput);
 					this.getFBPages(sInput)
@@ -166,7 +168,9 @@
 					break;
 				case "list_link":
 				case "bookmark_link":
-					window.open(elem.href, "_blank", "noopener,noreferrer")
+					if(elem.getAttribute("href") && elem.getAttribute("href") !== "#"){
+						window.open(elem.href, "_blank", "noopener,noreferrer");
+					}
 				}
 
 			},
@@ -212,11 +216,15 @@
 			 * Query/search for Facebook Pages using Graph API
 			 */
 			getFBPages: function(sInput){
-				//JSONP call
-				$ajax_get(enums.fbSearch+encodeURIComponent(sInput), this.onSearchDataGet.bind(this));
+				//JSONP call; sequence guard drops stale out-of-order responses
+				var seq = (this._searchSeq = (this._searchSeq || 0) + 1), that = this;
+				$ajax_get(enums.fbSearch+encodeURIComponent(sInput), function(data){
+					if(seq === that._searchSeq){ that.onSearchDataGet(data); }
+				});
 			},
 			onSearchDataGet: function(data){
-				if(!data || data.error){ this.$list.innerHTML = '<li class="empty">Search failed. Set your own Facebook token in js/app.js (see README), then try again.</li>'; return; }
+				if(!data || data.error){ this._searchFailed = true; this.$list.innerHTML = '<li class="empty">Search failed. Set your own Facebook token in js/app.js (see README), then try again.</li>'; return; }
+				this._searchFailed = false;
 				this.oModel.addRaw(data);
 				this._renderList();
 			},
@@ -233,9 +241,15 @@
 				}
 			},
 			onReadDataGet: function(data){
-				var id = $parent(this.$elem, "li").dataset.id;
-				this.oModel.read[id] = data;
-				this._renderItem(this.oModel.read[id]);
+				var li = $parent(this.$elem, "li");
+				if(!li){ return; }
+				if(!data || data.error){
+					var div = qs(".more", li);
+					if(div){ div.innerHTML = '<p>Could not load details. Try again.</p>'; }
+					return;
+				}
+				this.oModel.read[li.dataset.id] = data;
+				this._renderItem(data);
 			}
 	};
 	App.init();
