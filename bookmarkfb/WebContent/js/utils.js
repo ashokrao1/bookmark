@@ -22,13 +22,14 @@
 	 * find parent
 	 */
 	window.$parent = function (element, tagName) {
-		if (!element.parentNode) {
-			return;
+		var node = element && element.parentNode;
+		while (node) {
+			if (node.tagName && node.tagName.toLowerCase() === tagName.toLowerCase()) {
+				return node;
+			}
+			node = node.parentNode;
 		}
-		if (element.parentNode.tagName.toLowerCase() === tagName.toLowerCase()) {
-			return element.parentNode;
-		}
-		return window.$parent(element.parentNode, tagName);
+		return null;
 	};
 	/**
 	 * JSONP client
@@ -37,7 +38,8 @@
 		 	var ref = window.document.getElementsByTagName( 'script' )[ 0 ];
 		    var script = window.document.createElement( 'script' );
 		    
-		    //create a unique function
+		    var done = false, timer = null;
+	    //create a unique function
 		    var date = new Date(),
 		    sCallback = "callback_"+ date.getTime() + "_" + Math.floor(Math.random()*1e9);
 		    
@@ -52,7 +54,8 @@
 		    ref.parentNode.insertBefore( script, ref );
 
 		    // After the script is loaded (and executed), remove it
-		    script.onerror = function () { this.remove(); try{ delete window[sCallback]; }catch(e){} callback.call(null, {error: true}); };
+		    timer = setTimeout(function(){ if(!done){ done = true; script.remove(); try{ delete window[sCallback]; }catch(e){} callback.call(null, {error: true}); } }, 15000);
+	    script.onerror = function () { if(done){ return; } done = true; clearTimeout(timer); this.remove(); try{ delete window[sCallback]; }catch(e){} callback.call(null, {error: true}); };
 		    script.onload = function () {
 		    	//remove script
 		        this.remove();

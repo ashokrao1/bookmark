@@ -35,17 +35,21 @@
 		this.raw = [];
 	};
 	Model.prototype.syncToStorage = function(){
-		if(window.Storage){
+		try {
 			 localStorage.setItem("bookmark", JSON.stringify(this.bookmark));
-		}
+		} catch(e) { /* storage unavailable/full: keep in-memory bookmarks */ }
 	};
 	Model.prototype._syncFromStorage = function(){
-		if(window.Storage){
+		try {
 			var sBookmark = localStorage.getItem("bookmark");
 			if(sBookmark){
-				try { this.bookmark = JSON.parse(sBookmark) || {}; } catch(e){ this.bookmark = {}; }
+				var parsed = JSON.parse(sBookmark);
+				this.bookmark = (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) ? parsed : {};
+				for (var k in this.bookmark) {
+					if (!this.bookmark[k] || typeof this.bookmark[k] !== 'object') { delete this.bookmark[k]; }
+				}
 			}
-		}
+		} catch(e){ this.bookmark = {}; }
 	};
 	// Export to window
 	window.app = window.app || {};
